@@ -15,7 +15,6 @@ public class LifeReduction : MonoBehaviour
     public GameObject d10;
     public GameObject d11;
     public GameObject d12;
-    public GameObject d13;
 
     public string TagOfDestroyer;
 
@@ -70,10 +69,6 @@ public class LifeReduction : MonoBehaviour
             else if (i == 11){
                 i++;
                 Destroy(d12);
-            }
-            else if (i == 12){
-                i++;
-                Destroy(d13);
             }
         }
     }
