@@ -10,7 +10,7 @@ public class PlayerPlatform : MonoBehaviour
     public float airAcceleration = 10f;
     public float groundDeceleration = 25f;
     public float airDeceleration = 15f;
-    private bool flip = true;
+    private bool flip = false; // Disabled flipping by default
 
     [Header("Jump Settings")]
     public float jumpForce = 16f;
@@ -55,8 +55,8 @@ public class PlayerPlatform : MonoBehaviour
 
     void Update()
     {
-        // Get input
-        horizontalInput = Input.GetAxisRaw("Horizontal");
+        // Clamp input between 0 and 1 so left/backwards input is ignored
+        horizontalInput = Mathf.Clamp01(Input.GetAxisRaw("Horizontal"));
 
         // Check for jump input
         if (Input.GetButtonDown("Jump") && isGrounded)
@@ -88,6 +88,11 @@ public class PlayerPlatform : MonoBehaviour
         // Apply better gravity for less floaty feel
         ApplyBetterGravity();
 
+        // Prevent physics/collisions from pushing the player backwards (negative X velocity)
+        if (rb.linearVelocity.x < 0)
+        {
+            rb.linearVelocity = new Vector2(0, rb.linearVelocity.y);
+        }
     }
 
     void Move()
@@ -103,11 +108,13 @@ public class PlayerPlatform : MonoBehaviour
         // Apply force for movement
         rb.AddForce(movement * Vector2.right);
 
-        // Flip character sprite if needed
+        // Flipping disabled to keep character facing forward
+        /*
         if ((horizontalInput > 0 && !isFacingRight) || (horizontalInput < 0 && isFacingRight))
         {
             Flip();
         }
+        */
     }
 
     void HandleJump()
@@ -168,13 +175,16 @@ public class PlayerPlatform : MonoBehaviour
         isFacingRight = !isFacingRight;
 
         // Multiply the player's x local scale by -1 to flip
-        if(flip){
+        if (flip)
+        {
             Vector3 theScale = transform.localScale;
-        theScale.x *= -1;
-        transform.localScale = theScale;
+            theScale.x *= -1;
+            transform.localScale = theScale;
         }
     }
-    public void setFlip(bool flip1){
+
+    public void setFlip(bool flip1)
+    {
         this.flip = flip1;
     }
 
@@ -199,5 +209,4 @@ public class PlayerPlatform : MonoBehaviour
             Gizmos.DrawWireSphere(groundCheck.position + Vector3.down * groundCheckDistance, 0.02f);
         }
     }
-    
 }
