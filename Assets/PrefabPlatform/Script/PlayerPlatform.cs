@@ -1,5 +1,6 @@
 
 using UnityEngine;
+using System.Collections.Generic;
 
 public class PlayerPlatform : MonoBehaviour
 {
@@ -20,31 +21,30 @@ public class PlayerPlatform : MonoBehaviour
 
     [Header("Jump Reliability")]
     public float jumpBufferTime = 0.15f;
-    public float coyoteTime = 0.15f;
+    public float coyoteTime = 0.10f;
 
     private float jumpBufferCounter;
     private float coyoteTimeCounter;
 
     [Header("Ground Detection")]
-    public Transform groundCheck;
-    public Vector2 groundCheckSize = new Vector2(0.8f, 0.1f);
-    public float groundCheckDistance = 0.15f;
-    public LayerMask groundLayer;
+    public string groundTag = "Ground";
 
     [Header("Visuals")]
     public SpriteRenderer spriteRenderer;
     public Animator animator;
 
     private Rigidbody2D rb;
+    private Collider2D playerCollider;
 
     private bool isGrounded;
-    private bool isFacingRight = true;
-    private bool isJumping;
     private bool movementDisabled = false;
 
     private float horizontalInput;
 
-    // Animation parameters
+    // Keep track of multiple ground contacts
+    private HashSet<Collider2D> groundContacts =
+        new HashSet<Collider2D>();
+
     private static readonly int IsRunning =
         Animator.StringToHash("isRunning");
 
@@ -58,6 +58,7 @@ public class PlayerPlatform : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
+        playerCollider = GetComponent<Collider2D>();
 
         if (spriteRenderer == null)
             spriteRenderer = GetComponent<SpriteRenderer>();
@@ -76,7 +77,7 @@ public class PlayerPlatform : MonoBehaviour
             return;
         }
 
-        // Only allow forward movement
+        // Forward movement only
         horizontalInput = Mathf.Clamp01(
             Input.GetAxisRaw("Horizontal")
         );
@@ -91,7 +92,7 @@ public class PlayerPlatform : MonoBehaviour
             jumpBufferCounter -= Time.deltaTime;
         }
 
-        // Shorten jump when button is released
+        // Jump cut
         if (Input.GetButtonUp("Jump") && rb.linearVelocity.y > 0)
         {
             rb.linearVelocity = new Vector2(
@@ -106,7 +107,6 @@ public class PlayerPlatform : MonoBehaviour
 
     void FixedUpdate()
     {
-        // Completely disable movement after death
         if (movementDisabled)
         {
             rb.linearVelocity = Vector2.zero;
@@ -114,7 +114,8 @@ public class PlayerPlatform : MonoBehaviour
             return;
         }
 
-        CheckGrounded();
+        isGrounded = groundContacts.Count > 0 &&
+                     rb.linearVelocity.y <= 0.05f;
 
         // Coyote time
         if (isGrounded)
@@ -127,9 +128,7 @@ public class PlayerPlatform : MonoBehaviour
         }
 
         Move();
-
         HandleJump();
-
         ApplyBetterGravity();
     }
 
@@ -145,9 +144,7 @@ public class PlayerPlatform : MonoBehaviour
             ? (isGrounded ? groundAcceleration : airAcceleration)
             : (isGrounded ? groundDeceleration : airDeceleration);
 
-        float movement = speedDiff * accelerationRate;
-
-        rb.AddForce(Vector2.right * movement);
+        rb.AddForce(Vector2.right * speedDiff * accelerationRate);
     }
 
 
@@ -164,7 +161,7 @@ public class PlayerPlatform : MonoBehaviour
             coyoteTimeCounter = 0f;
 
             isGrounded = false;
-            isJumping = true;
+            groundContacts.Clear();
         }
     }
 
@@ -178,7 +175,8 @@ public class PlayerPlatform : MonoBehaviour
                 (fallMultiplier - 1) *
                 Time.fixedDeltaTime;
         }
-        else if (rb.linearVelocity.y > 0 && !Input.GetButton("Jump"))
+        else if (rb.linearVelocity.y > 0 &&
+                 !Input.GetButton("Jump"))
         {
             rb.linearVelocity += Vector2.up *
                 Physics2D.gravity.y *
@@ -188,25 +186,41 @@ public class PlayerPlatform : MonoBehaviour
     }
 
 
-    void CheckGrounded()
+    void OnCollisionEnter2D(Collision2D collision)
     {
-        if (groundCheck == null)
-            return;
-
-        RaycastHit2D hit = Physics2D.BoxCast(
-            groundCheck.position,
-            groundCheckSize,
-            0f,
-            Vector2.down,
-            groundCheckDistance,
-            groundLayer
-        );
-
-        isGrounded = hit.collider != null;
+        CheckGroundCollision(collision);
     }
 
 
-    // Stop all player movement
+    void OnCollisionStay2D(Collision2D collision)
+    {
+        CheckGroundCollision(collision);
+    }
+
+
+    void CheckGroundCollision(Collision2D collision)
+    {
+        if (!collision.gameObject.CompareTag(groundTag))
+            return;
+
+        foreach (ContactPoint2D contact in collision.contacts)
+        {
+            // Only count contact with the top of the platform
+            if (contact.normal.y > 0.5f)
+            {
+                groundContacts.Add(collision.collider);
+                break;
+            }
+        }
+    }
+
+
+    void OnCollisionExit2D(Collision2D collision)
+    {
+        groundContacts.Remove(collision.collider);
+    }
+
+
     public void StopMovement()
     {
         movementDisabled = true;
@@ -218,6 +232,9 @@ public class PlayerPlatform : MonoBehaviour
         jumpBufferCounter = 0f;
         coyoteTimeCounter = 0f;
 
+        groundContacts.Clear();
+        isGrounded = false;
+
         rb.linearVelocity = Vector2.zero;
         rb.angularVelocity = 0f;
 
@@ -225,22 +242,9 @@ public class PlayerPlatform : MonoBehaviour
     }
 
 
-    void Flip()
-    {
-        isFacingRight = !isFacingRight;
-
-        if (flip)
-        {
-            Vector3 theScale = transform.localScale;
-            theScale.x *= -1;
-            transform.localScale = theScale;
-        }
-    }
-
-
     public void setFlip(bool flip1)
     {
-        this.flip = flip1;
+        flip = flip1;
     }
 
 
@@ -250,7 +254,7 @@ public class PlayerPlatform : MonoBehaviour
         {
             animator.SetBool(
                 IsRunning,
-                !movementDisabled && Mathf.Abs(horizontalInput) > 0.1f
+                !movementDisabled && horizontalInput > 0.1f
             );
 
             animator.SetBool(IsGrounded, isGrounded);
@@ -258,20 +262,6 @@ public class PlayerPlatform : MonoBehaviour
             animator.SetFloat(
                 VerticalVelocity,
                 rb.linearVelocity.y
-            );
-        }
-    }
-
-
-    void OnDrawGizmosSelected()
-    {
-        if (groundCheck != null)
-        {
-            Gizmos.color = isGrounded ? Color.green : Color.red;
-
-            Gizmos.DrawWireCube(
-                groundCheck.position + Vector3.down * groundCheckDistance,
-                groundCheckSize
             );
         }
     }
