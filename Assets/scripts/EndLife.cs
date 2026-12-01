@@ -6,14 +6,22 @@ public class EndLife : MonoBehaviour
     public PlayerPlatform player;
     public GameObject lastLife;
 
-    private void OnTriggerEnter2D(Collider2D other)
+    private bool gameEnded = false;
+
+    private void Update()
     {
-        if (other.gameObject.tag == TagOfDestroyer)
+        if (!gameEnded && lastLife == null)
         {
-            if(lastLife == null){
-                player.moveSpeed = 0;
-                player.setFlip(false);
-                player.jumpForce = 0;
+            gameEnded = true;
+
+            if (player != null)
+            {
+                player.StopMovement();
+                Debug.Log("FINAL LIFE LOST - PLAYER STOPPED");
+            }
+            else
+            {
+                Debug.LogError("Player reference is missing!");
             }
         }
     }

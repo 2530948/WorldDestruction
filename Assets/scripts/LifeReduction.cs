@@ -2,7 +2,7 @@ using UnityEngine;
 
 public class LifeReduction : MonoBehaviour
 {
-    public int i = 0;
+    private int i = 0;
     public GameObject d1;
     public GameObject d2;
     public GameObject d3;
