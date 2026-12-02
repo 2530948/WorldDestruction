@@ -15311,7 +15311,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 5571255967389342862, guid: fd545bb0663280840a3f315d9e9135b3, type: 3}
       propertyPath: moveSpeed
-      value: 8
+      value: 3.5
       objectReference: {fileID: 0}
     - target: {fileID: 5571255967389342862, guid: fd545bb0663280840a3f315d9e9135b3, type: 3}
       propertyPath: groundLayer.m_Bits
